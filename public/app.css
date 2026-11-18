@@ -187,6 +187,14 @@ details.more[open] summary { color: var(--ink-3); }
 .bubble p { overflow-wrap: anywhere; white-space: pre-line; }
 .bubble .who { font: 600 13px var(--font-ui); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .bubble .who small { color: var(--ink-3); font-weight: 400; }
+.cmain { min-width: 0; }
+.reply-btn { margin: 4px 0 0 14px; font: 500 12px var(--font-ui); color: var(--ink-3); text-decoration: none; padding: 4px 0; }
+.reply-btn:hover { color: var(--ink); }
+.replies { margin-left: 42px; }
+.replies:empty { display: none; }
+.replies .cmt { margin-top: 10px; }
+.replies .compose { margin-top: 10px; }
+.replying { margin: 10px 0 -2px; font: var(--t-small); color: var(--ink-3); display: flex; gap: 10px; align-items: baseline; }
 .tag { font: 500 11px var(--font-ui); padding: 2px 7px; border-radius: 99px; background: var(--yes-soft); color: var(--yes); }
 .tag.no { background: var(--no-soft); color: var(--no); }
 .tag.host { background: var(--accent-soft); color: var(--accent-press); }

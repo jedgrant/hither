@@ -325,10 +325,21 @@ app.post("/api/e/:slug/comments", async (c) => {
   const { net } = await netIds(db, c.req.raw);
   await limit(c, `w:${net}`, 20, 60);
   await limit(c, `c:${me.id}`, 20, 86400, "That's a lot of comments for one day. Try again tomorrow.");
-  const text = clean((await body<{ body?: string }>(c)).body, 500);
+  const input = await body<{ body?: string; parent?: string }>(c);
+  const text = clean(input.body, 500);
   if (!text) fail(400, "Write something first.");
-  await db.prepare("INSERT INTO comments (id, event_id, guest_id, body, shadow, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(newId(), ev.id, me.id, text, me.shadow, nowIso()).run();
+  let parentId: string | null = null;
+  if (input.parent) {
+    // Replies go one level deep, and only to a comment this guest can see.
+    const parent = await db.prepare(`SELECT id, parent_id FROM comments
+      WHERE id = ? AND event_id = ? AND hidden = 0 AND (shadow = 0 OR guest_id = ?)`)
+      .bind(String(input.parent), ev.id, me.id).first<{ id: string; parent_id: string | null }>();
+    if (!parent) return fail(400, "That comment isn't here any more.");
+    if (parent.parent_id) fail(400, "You can only reply to the first comment in a thread.");
+    parentId = parent.id;
+  }
+  await db.prepare("INSERT INTO comments (id, event_id, guest_id, parent_id, body, shadow, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(newId(), ev.id, me.id, parentId, text, me.shadow, nowIso()).run();
   return c.json({ ok: true });
 });
 
@@ -381,7 +392,7 @@ app.get("/api/e/:slug/host", async (c) => {
     db.prepare(`SELECT g.id, g.name, g.source, g.invite_token, g.access, g.rsvp, g.shadow, g.opened_at, g.joined_via, g.created_at, g.updated_at,
                 (SELECT COUNT(*) FROM guest_devices d WHERE d.guest_id = g.id) AS devices
                 FROM guests g WHERE g.event_id = ? ORDER BY g.updated_at DESC`).bind(ev.id).all(),
-    db.prepare(`SELECT c.id, c.guest_id, c.body, c.hidden, c.shadow, c.created_at, g.name, g.rsvp
+    db.prepare(`SELECT c.id, c.guest_id, c.parent_id, c.body, c.hidden, c.shadow, c.created_at, g.name, g.rsvp
                 FROM comments c LEFT JOIN guests g ON g.id = c.guest_id WHERE c.event_id = ? ORDER BY c.created_at DESC LIMIT 500`).bind(ev.id).all(),
   ]);
   const { id, host_key_hash, creator_net, purge_after, ...pub } = ev;

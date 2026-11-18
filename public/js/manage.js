@@ -301,12 +301,17 @@ function commentsTab() {
     },
   }, ta, h("button.send", { type: "submit", "aria-label": "Post" }, icon("send")));
 
-  const list = data.comments.map((c) => {
+  // Top-level comments newest first, each followed by its replies oldest first.
+  const replies = (id) => data.comments.filter((r) => r.parent_id === id).reverse();
+  const list = data.comments.filter((c) => !c.parent_id).map((c) => h("div.thread", item(c), h("div.replies", replies(c.id).map(item))));
+  return [form, list.length ? list : h("div.empty", "No comments yet.")];
+
+  function item(c) {
     const isHost = !c.guest_id;
     const name = isHost ? ev.host_name : c.name || "Guest";
     const guest = data.guests.find((g) => g.id === c.guest_id);
     return h("div.cmt" + (c.hidden || c.shadow ? ".dim" : ""),
-      av(name),
+      av(name, c.parent_id ? ".xs" : ""),
       h("div.bubble",
         h("div.who", first(name),
           isHost ? h("span.tag.host", "Host") : c.rsvp === "yes" ? h("span.tag", "Going") : c.rsvp === "no" ? h("span.tag.no", "Can't") : null,
@@ -323,8 +328,7 @@ function commentsTab() {
             guest && !guest.shadow ? h("button.warn", { type: "button", onclick: () => { close(); blockSheet(guest, c.id); } }, h("span", `Block ${first(name)}`)) : null));
         }),
       }, icon("more")));
-  });
-  return [form, list.length ? list : h("div.empty", "No comments yet.")];
+  }
 }
 
 // ---------- settings ----------

@@ -234,7 +234,12 @@ export function invitePage(c: InviteCtx) {
 
     <div class="sec" id="comments"><h3>Comments</h3><span class="muted">${c.comments.length || ""}</span></div>
     ${c.comments.length === 0 ? html`<p class="cant-line">No comments yet. Say hi.</p>` : ""}
-    ${c.comments.map((cm) => commentItem(cm, ev.host_name))}
+    ${c.comments.filter((cm) => !cm.parent_id).map((cm) => html`
+    <div class="thread" id="c-${cm.id}">
+      ${commentItem(cm, ev.host_name, true)}
+      <div class="replies">${c.comments.filter((r) => r.parent_id === cm.id).map((r) => commentItem(r, ev.host_name))}</div>
+    </div>`)}
+    <div class="replying" id="replying" hidden><span id="replying-to"></span><button class="linkbtn" id="reply-cancel" type="button">Cancel</button></div>
     <form class="compose" id="comment-form">
       <label class="sr-only" for="body">Comment</label>
       <textarea id="body" name="body" rows="1" maxlength="500" placeholder="Say something…" required></textarea>
@@ -247,13 +252,14 @@ export function invitePage(c: InviteCtx) {
 </main>`;
 }
 
-export function commentItem(cm: CommentView, hostName: string) {
+export function commentItem(cm: CommentView, hostName: string, canReply = false) {
   const isHost = !cm.guest_id;
   const name = isHost ? hostName : cm.name ?? "Guest";
   return html`
-    <div class="cmt">${av(name)}<div class="bubble"><div class="who">${firstName(name)}
+    <div class="cmt">${av(name, cm.parent_id ? "xs" : "")}<div class="cmain"><div class="bubble"><div class="who">${firstName(name)}
       ${isHost ? html`<span class="tag host">Host</span>` : cm.rsvp === "yes" ? html`<span class="tag">Going</span>` : cm.rsvp === "no" ? html`<span class="tag no">Can't</span>` : ""}
-      <small>${ago(cm.created_at)}</small></div><p>${cm.body}</p></div></div>`;
+      <small>${ago(cm.created_at)}</small></div><p>${cm.body}</p></div>
+      ${canReply ? html`<button class="linkbtn reply-btn" type="button" data-reply="${cm.id}" data-name="${firstName(name)}">Reply</button>` : ""}</div></div>`;
 }
 
 function footer(report = false) {

@@ -18,7 +18,7 @@ export type GuestRow = {
 };
 
 export type CommentView = {
-  id: string; guest_id: string | null; body: string; hidden: number; shadow: number; created_at: string;
+  id: string; guest_id: string | null; parent_id: string | null; body: string; hidden: number; shadow: number; created_at: string;
   name: string | null; rsvp: "yes" | "no" | null;
 };
 
@@ -72,10 +72,12 @@ export async function publicCounts(db: D1Database, eventId: string, meId: string
 
 export async function publicComments(db: D1Database, eventId: string, meId: string | null): Promise<CommentView[]> {
   const { results } = await db
-    .prepare(`SELECT c.id, c.guest_id, c.body, c.hidden, c.shadow, c.created_at, g.name, g.rsvp
+    .prepare(`SELECT c.id, c.guest_id, c.parent_id, c.body, c.hidden, c.shadow, c.created_at, g.name, g.rsvp
               FROM comments c LEFT JOIN guests g ON g.id = c.guest_id
               WHERE c.event_id = ? AND c.hidden = 0 AND (c.shadow = 0 OR c.guest_id = ?)
+                AND (c.parent_id IS NULL OR EXISTS (SELECT 1 FROM comments p WHERE p.id = c.parent_id
+                     AND p.hidden = 0 AND (p.shadow = 0 OR p.guest_id = ?)))
               ORDER BY c.created_at ASC LIMIT 300`)
-    .bind(eventId, meId ?? "").all<CommentView>();
+    .bind(eventId, meId ?? "", meId ?? "").all<CommentView>();
   return results;
 }

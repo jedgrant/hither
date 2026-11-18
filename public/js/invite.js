@@ -82,6 +82,27 @@ if (cform) {
   const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; };
   ta.addEventListener("input", grow);
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) cform.requestSubmit(); });
+  // Replies: move the one compose box under the thread being answered (one level deep only).
+  const bar = $("#replying");
+  const anchor = err.nextElementSibling;
+  let parent = null;
+  const replyTo = (btn) => {
+    if (!btn) {
+      parent = null;
+      bar.hidden = true;
+      anchor.before(bar, cform, err);
+      ta.placeholder = "Say something…";
+      return;
+    }
+    parent = btn.dataset.reply;
+    $("#replying-to").textContent = `Replying to ${btn.dataset.name}`;
+    bar.hidden = false;
+    $(`#c-${parent} .replies`).append(bar, cform, err);
+    ta.placeholder = "Write a reply…";
+    ta.focus();
+  };
+  for (const b of $$("[data-reply]")) b.addEventListener("click", () => replyTo(b));
+  $("#reply-cancel").addEventListener("click", () => replyTo(null));
   cform.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!ta.value.trim()) return;
@@ -90,8 +111,8 @@ if (cform) {
     btn.classList.add("busy");
     try {
       await bound;
-      await api(`/api/e/${slug}/comments`, { method: "POST", body: { body: ta.value } });
-      sessionStorage.setItem("hither:scroll", "comments");
+      await api(`/api/e/${slug}/comments`, { method: "POST", body: { body: ta.value, parent: parent || undefined } });
+      sessionStorage.setItem("hither:scroll", parent ? `c-${parent}` : "comments");
       location.reload();
     } catch (e2) {
       if (e2.status === 429) toast(e2.message); else showError(err, e2.message);
@@ -100,9 +121,11 @@ if (cform) {
   });
 }
 try {
-  if (sessionStorage.getItem("hither:scroll") === "comments") {
+  const at = sessionStorage.getItem("hither:scroll");
+  if (at) {
     sessionStorage.removeItem("hither:scroll");
-    $("#comment-form")?.scrollIntoView({ block: "center" });
+    const thread = at.startsWith("c-") && document.getElementById(at);
+    (thread ? thread.querySelector(".replies") : $("#comment-form"))?.scrollIntoView({ block: "center" });
   }
 } catch {}
 
